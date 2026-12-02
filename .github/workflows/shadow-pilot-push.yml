@@ -1,0 +1,35 @@
+name: LidoTelemetry Shadow Pilot Push (read-only)
+
+on:
+  push:
+    branches: [shadow-pilot/head]
+
+permissions:
+  contents: read
+
+jobs:
+  shadow-pilot-push:
+    name: Shadow pilot push required check
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Validate push event context
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REPOSITORY: ${{ github.repository }}
+          EVENT_REPOSITORY: ${{ github.event.repository.full_name }}
+        run: |
+          bash -s <<'POLICY'
+          set -eu
+          fail() { echo "shadow-pilot push policy rejected: $1" >&2; exit 1; }
+          [ "${EVENT_NAME:-}" = 'push' ] || fail 'event type'
+          [ "${REF:-}" = 'refs/heads/shadow-pilot/head' ] || fail 'push ref'
+          case "${REPOSITORY:-}" in
+            ''|*/*/*) fail 'invalid repository identity' ;;
+            */*) ;;
+            *) fail 'invalid repository identity' ;;
+          esac
+          [ "${EVENT_REPOSITORY:-}" = "$REPOSITORY" ] || fail 'event repository identity'
+          echo 'shadow-pilot push policy accepted'
+          POLICY

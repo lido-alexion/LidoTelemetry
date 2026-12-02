@@ -1,0 +1,43 @@
+name: LidoTelemetry Shadow Pilot PR (read-only)
+
+on:
+  pull_request:
+    branches: [shadow-pilot/base]
+
+permissions:
+  contents: read
+
+jobs:
+  shadow-pilot-pr:
+    name: Shadow pilot PR required check
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Validate pull request event context
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REPOSITORY: ${{ github.repository }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_BASE_REPOSITORY: ${{ github.event.pull_request.base.repo.full_name }}
+          PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          bash -s <<'POLICY'
+          set -eu
+          fail() { echo "shadow-pilot PR policy rejected: $1" >&2; exit 1; }
+          [ "${EVENT_NAME:-}" = 'pull_request' ] || fail 'event type'
+          case "${PR_NUMBER:-}" in ''|*[!0-9]*) fail 'invalid PR number' ;; esac
+          [ "${REF:-}" = "refs/pull/${PR_NUMBER}/merge" ] || fail 'merge ref'
+          [ "${BASE_REF:-}" = 'shadow-pilot/base' ] || fail 'context base ref'
+          [ "${HEAD_REF:-}" = 'shadow-pilot/head' ] || fail 'context head ref'
+          [ "${PR_BASE_REF:-}" = 'shadow-pilot/base' ] || fail 'event base ref'
+          [ "${PR_HEAD_REF:-}" = 'shadow-pilot/head' ] || fail 'event head ref'
+          case "${REPOSITORY:-}" in ''|*/*/*) fail 'invalid repository identity' ;; */*) ;; *) fail 'invalid repository identity' ;; esac
+          [ "${PR_BASE_REPOSITORY:-}" = "$REPOSITORY" ] || fail 'base repository identity'
+          [ "${PR_HEAD_REPOSITORY:-}" = "$REPOSITORY" ] || fail 'head repository identity'
+          echo 'shadow-pilot PR policy accepted'
+          POLICY
