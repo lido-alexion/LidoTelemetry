@@ -1,5 +1,5 @@
-# Synthetic protected-control base
+# Synthetic protected-control head
 
-Tree label: `shadow-pilot/protected-base` (proposal only; no Git ref is created here).
+Tree label: `shadow-pilot/protected-head` (proposal only; no Git ref is created here).
 
-This tree is a disposable, synthetic control fixture. It contains no production code or secrets. Its only workflows are the exact reviewed protected-control workflows copied from `fixture/.github/workflows/`.
+This tree is the base tree plus this single synthetic-only change. It contains no production code or secrets. The workflow files are byte-for-byte the reviewed copies already present on the base tree.
