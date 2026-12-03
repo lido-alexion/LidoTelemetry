@@ -1,0 +1,39 @@
+name: Protected Control Push
+
+on:
+  push:
+    branches: [shadow-pilot/protected-head]
+
+permissions: {}
+
+jobs:
+  push-context:
+    name: Push Context
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Validate exact push context
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REPOSITORY: ${{ github.repository }}
+          EVENT_REPOSITORY: ${{ github.event.repository.full_name }}
+        run: |
+          bash -s <<'POLICY'
+          set -eu
+          fail() { echo "protected-control push policy rejected: $1" >&2; exit 1; }
+          [ "${EVENT_NAME:-}" = 'push' ] || fail 'event type'
+          [ "${REF:-}" = 'refs/heads/shadow-pilot/protected-head' ] || fail 'push ref'
+          valid_repository_identity() {
+            local value=$1 owner repository
+            case "$value" in */*) ;; *) return 1 ;; esac
+            case "$value" in */*/*) return 1 ;; esac
+            owner=${value%%/*}
+            repository=${value#*/}
+            [[ "$owner" =~ ^[A-Za-z0-9][A-Za-z0-9-]*$ ]] || return 1
+            [[ "$repository" =~ ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$ ]] || return 1
+          }
+          valid_repository_identity "${REPOSITORY:-}" || fail 'invalid repository identity'
+          [ "${EVENT_REPOSITORY:-}" = "$REPOSITORY" ] || fail 'event repository identity'
+          echo 'protected-control push context accepted'
+          POLICY

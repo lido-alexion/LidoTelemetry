@@ -1,0 +1,51 @@
+name: Protected Control
+
+on:
+  pull_request:
+    branches: [shadow-pilot/protected-base]
+
+permissions: {}
+
+jobs:
+  pr-context:
+    name: PR Context
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Validate exact pull request context
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REPOSITORY: ${{ github.repository }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_BASE_REPOSITORY: ${{ github.event.pull_request.base.repo.full_name }}
+          PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          bash -s <<'POLICY'
+          set -eu
+          fail() { echo "protected-control PR policy rejected: $1" >&2; exit 1; }
+          [ "${EVENT_NAME:-}" = 'pull_request' ] || fail 'event type'
+          case "${PR_NUMBER:-}" in ''|*[!0-9]*|0|0*) fail 'invalid PR number' ;; esac
+          [ "${REF:-}" = "refs/pull/${PR_NUMBER}/merge" ] || fail 'merge ref'
+          [ "${BASE_REF:-}" = 'shadow-pilot/protected-base' ] || fail 'context base ref'
+          [ "${HEAD_REF:-}" = 'shadow-pilot/protected-head' ] || fail 'context head ref'
+          [ "${PR_BASE_REF:-}" = 'shadow-pilot/protected-base' ] || fail 'event base ref'
+          [ "${PR_HEAD_REF:-}" = 'shadow-pilot/protected-head' ] || fail 'event head ref'
+          valid_repository_identity() {
+            local value=$1 owner repository
+            case "$value" in */*) ;; *) return 1 ;; esac
+            case "$value" in */*/*) return 1 ;; esac
+            owner=${value%%/*}
+            repository=${value#*/}
+            [[ "$owner" =~ ^[A-Za-z0-9][A-Za-z0-9-]*$ ]] || return 1
+            [[ "$repository" =~ ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$ ]] || return 1
+          }
+          valid_repository_identity "${REPOSITORY:-}" || fail 'invalid repository identity'
+          [ "${PR_BASE_REPOSITORY:-}" = "$REPOSITORY" ] || fail 'base repository identity'
+          [ "${PR_HEAD_REPOSITORY:-}" = "$REPOSITORY" ] || fail 'head repository identity'
+          echo 'protected-control PR context accepted'
+          POLICY
